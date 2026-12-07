@@ -163,5 +163,4 @@ async def health():
     return {"status": "ok"}
 
 if __name__ == "__main__":
-    uvicorn.run(app, host="0.0.0.0", port=int(os.environ.get("PORT", 8080)))await callback.message.edit_text(f"{callback.message.text}\n\n✅ ОДОБРЕНО (во все города)")
-    await bot.send_message(author_id, "Ваше объявление одобрено и опубликовано во ВСЕХ городах!")
+    uvicorn.run(app, host="0.0.0.0", port=int(os.environ.get("PORT", 8080)))
