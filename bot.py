@@ -121,41 +121,54 @@ async def process_ad_text(message: Message, state: FSMContext):
 @dp.callback_query(F.data.startswith("approve_"))
 async def process_approve(callback: CallbackQuery):
     try:
-        await callback.answer("Принято!")
+        await callback.answer()
     except Exception:
         pass
     
     try:
-        await callback.message.answer("⏳ Получил команду 'Одобрить'. Начинаю публикацию...")
-    except Exception as e:
-        print(f"Не смог написать админу: {e}")
-    
-    parts = callback.data.split("_")
-    author_id = int(parts[1])
-    city_code = parts[2] if len(parts) > 2 else "msk"
-
-    ad_text = callback.message.text
-    if "\n\nНовое объявление:\n" in ad_text:
-        ad_text = ad_text.split("\n\nНовое объявление:\n")[1]
+        await callback.message.answer("⏳ Начинаю публикацию...")
+    except Exception:
+        pass
     
     try:
-        target = int(os.environ.get(info["env"], "0"))
+        parts = callback.data.split("_")
+        if len(parts) < 2:
+            await callback.message.answer("⚠️ Ошибка: неверный формат кнопки (нет ID автора).")
+            return
+        author_id = int(parts[1])
+        city_code = parts[2] if len(parts) > 2 else "msk"
 
-        if target == 0:
-            await callback.message.answer(f"⚠️ ОШИБКА: В Render нет переменной {info['env']} для {info['name']}!")
+        ad_text = callback.message.text
+        if "\n\nНовое объявление:\n" in ad_text:
+            ad_text = ad_text.split("\n\nНовое объявление:\n")[1]
+        
+        info = CITIES.get(city_code, CITIES["msk"])
+        env_var_name = info["env"]
+
+        env_value = os.environ.get(env_var_name)
+        if not env_value:
+            await callback.message.answer(f"⚠️ ОШИБКА: В настройках Render отсутствует переменная {env_var_name} для города {info['name']}.")
             return
         
         try:
+            target = int(env_value)
+        except ValueError:
+            await callback.message.answer(f"⚠️ ОШИБКА: Переменная {env_var_name} в Render имеет неверный формат (должно быть число, начинающееся с минуса).")
+            return
+        try:
             await bot.send_message(target, f"{ad_text}\n\n{info['tags']}")
         except Exception as e:
-            await callback.message.answer(f"⚠️ ОШИБКА ОТПРАВКИ В КАНАЛ:\n{e}")
+            await callback.message.answer(f"⚠️ ОШИБКА ОТПРАВКИ В КАНАЛ {info['name']}:\n{str(e)}")
             return
         
         await callback.message.edit_text(f"{callback.message.text}\n\n✅ ОДОБРЕНО (в {info['name']})")
         await bot.send_message(author_id, f"Ваше объявление опубликовано в канале ({info['name']})!")
     
     except Exception as e:
-        await callback.message.answer(f"⚠️ КРИТИЧЕСКАЯ ОШИБКА: {e}")
+        try:
+            await callback.message.answer(f"⚠️ НЕИЗВЕСТНАЯ ОШИБКА: {str(e)}")
+        except Exception:
+            print(f"Критическая ошибка: {e}")
 
 @dp.callback_query(F.data == "reject")
 async def process_reject(callback: CallbackQuery):
