@@ -130,10 +130,9 @@ async def process_approve(callback: CallbackQuery):
             target_channel = int(os.environ.get(city_info["env"], "0"))
             if target_channel != 0:
                 await callback.message.edit_text(f"{callback.message.text}\n\n✅ ОДОБРЕНО (в {city_info['name']})")
-                await bot.send_message(author_id, f"Ваше объявление одобрено и опубликовано в канале ({city_info['name']})!")
+                await bot.send_message(author_id, f"Ваше объявление одобрено и опубликовано в канале ({city_info['name']})!"):
             else:
-                else:
-                    [16 пробелов]await callback.message.answer(f"⚠️ Ошибка: ID канала для {city_info['name']} не указан в Render!")
+                [16 пробелов]await callback.message.answer(f"⚠️ Ошибка: ID канала для {city_info['name']} не указан в Render!")
     except Exception as e:
         await callback.message.answer(f"⚠️ Ошибка при публикации: {e}")
 
