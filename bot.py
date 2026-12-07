@@ -99,16 +99,18 @@ async def process_ad_text(message: Message, state: FSMContext):
     await bot.send_message(ADMIN_ID, f"Новое объявление на модерацию:\n\n{ad_text}", reply_markup=kb)
     await state.clear()
 
-@dp.callback_query(F.data.startswith("approve_"))
-async def process_approve(callback: CallbackQuery):
-    author_id = callback.data.split("_")[1]
-    ad_text = callback.message.text.replace("Новое объявление на модерацию:\n\n", "")
-    await callback.message.edit_text(f"{callback.message.text}\n\n✅ ОДОБРЕНО")
+@dp.callback_query(F.data.startswith("city_"))
+async def process_city(callback: CallbackQuery, state: FSMContext):
+    await callback.answer()
+    city_code = callback.data.split("_")[1]
+    if city_code == "all":
+        city_name = "Все города"
+    else:
+        city_name = CITIES[city_code]["name"]
     
-
-    await bot.send_message(CHANNEL_ID, f"{ad_text}\n\n#Москва #Вакансия #Работа")
-    await bot.send_message(author_id, "Ваше объявление одобрено и опубликовано в канале!")
-    await callback.answer("Опубликовано!")
+    await state.update_data(city_code=city_code, city_name=city_name)
+    await callback.message.answer(f"Вы выбрали: {city_name}.\nОтправьте текст вашего объявления одним сообщением:")
+    await state.set_state(AdForm.waiting_for_text)
 
 @dp.callback_query(F.data == "reject")
 async def process_reject(callback: CallbackQuery):
