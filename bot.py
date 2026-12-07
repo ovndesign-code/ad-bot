@@ -82,6 +82,19 @@ async def cmd_start(message: Message, state: FSMContext):
     kb = InlineKeyboardMarkup(inline_keyboard=buttons)
     await message.answer("Привет! Выберите город, в котором хотите подать объявление (или отправьте сразу во все):", reply_markup=kb)
 
+@dp.callback_query(F.data.startswith("city_"))
+async def process_city(callback: CallbackQuery, state: FSMContext):
+    await callback.answer()
+    city_code = callback.data.split("_")[1]
+    if city_code == "all":
+        city_name = "Все города"
+    else:
+        city_name = CITIES[city_code]["name"]
+    
+    await state.update_data(city_code=city_code, city_name=city_name)
+    await callback.message.answer(f"Вы выбрали: {city_name}.\nОтправьте текст вашего объявления одним сообщением:")
+    await state.set_state(AdForm.waiting_for_text)
+
 @dp.message(AdForm.waiting_for_text)
 async def process_ad_text(message: Message, state: FSMContext):
     await message.answer("✅ Ваше объявление принято! Отправляю на модерацию...")
