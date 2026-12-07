@@ -18,6 +18,18 @@ ADMIN_ID = int(os.environ.get("ADMIN_ID"))
 CHANNEL_ID = int(os.environ.get("CHANNEL_ID"))
 DB_URL = os.environ.get("DATABASE_URL")
 
+CITIES = {
+    "msk": {"name": "Москва", "env": "CHANNEL_ID", "tags": "#Москва #Вакансия #РаботаМосква"},
+    "spb": {"name": "Санкт-Петербург", "env": "CHANNEL_ID_SPB", "tags": "#СанктПетербург #Вакансия #РаботаСПб"},
+    "krsk": {"name": "Красноярск", "env": "CHANNEL_ID_KRSK", "tags": "#Красноярск #Вакансия #РаботаКрасноярск"},
+    "krd": {"name": "Краснодар", "env": "CHANNEL_ID_KRD", "tags": "#Краснодар #Вакансия #РаботаКраснодар"},
+    "kzn": {"name": "Казань", "env": "CHANNEL_ID_KZN", "tags": "#Казань #Вакансия #РаботаКазань"},
+    "ros": {"name": "Ростов-на-Дону", "env": "CHANNEL_ID_ROS", "tags": "#РостовНаДону #Вакансия #РаботаРостов"},
+    "nsk": {"name": "Новосибирск", "env": "CHANNEL_ID_NSK", "tags": "#Новосибирск #Вакансия #РаботаНовосибирск"},
+    "ekb": {"name": "Екатеринбург", "env": "CHANNEL_ID_EKB", "tags": "#Екатеринбург #Вакансия #РаботаЕкатеринбург"},
+    "nn": {"name": "Нижний Новгород", "env": "CHANNEL_ID_NN", "tags": "#НижнийНовгород #Вакансия #РаботаНН"}
+}
+
 def get_cursor():
     global conn
     try:
@@ -62,21 +74,20 @@ async def cmd_start(message: Message, state: FSMContext):
     kb = InlineKeyboardMarkup(inline_keyboard=[[btn]])
     await message.answer("Привет! Нажми кнопку ниже:", reply_markup=kb)
 
-@dp.callback_query(F.data == "start_ad")
-async def process_start_ad(callback: CallbackQuery, state: FSMContext):
-    user_id = callback.from_user.id
-    cursor = get_cursor()
-    cursor.execute("SELECT last_post FROM bot_users WHERE user_id = %s", (user_id,))
-    row = cursor.fetchone()
-
-    if row:
-        last_post = datetime.fromisoformat(row[0])
-        if datetime.now() - last_post < timedelta(hours=24):
-            await callback.answer("Вы можете подать только 1 объявление в сутки!", show_alert=True)
-            return
-    await callback.message.answer("Отправьте текст вашего объявления одним сообщением:")
-    await state.set_state(AdForm.waiting_for_text)
-    await callback.answer()
+@dp.message(CommandStart())
+async def cmd_start(message: Message, state: FSMContext):
+    await state.clear()
+    user_id = message.from_user.id
+    пробела]buttons = []
+    buttons.append([InlineKeyboardButton(text="🌍 Все города (трансляция)", callback_data="city_all")])
+    city_buttons = []
+    for code, info in CITIES.items():
+        city_buttons.append(InlineKeyboardButton(text=f"🏙 {info['name']}", callback_data=f"city_{code}"))
+    for i in range(0, len(city_buttons), 2):
+        buttons.append(city_buttons[i:i+2])
+    buttons.append([InlineKeyboardButton(text="✉️ Написать админу", url="https://t.me/v8595")])
+    kb = InlineKeyboardMarkup(inline_keyboard=buttons)
+    await message.answer("Привет! Выберите город, в котором хотите подать объявление (или отправьте сразу во все):", reply_markup=kb)
 
 @dp.message(AdForm.waiting_for_text)
 async def process_ad_text(message: Message, state: FSMContext):
