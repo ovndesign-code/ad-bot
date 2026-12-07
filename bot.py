@@ -78,7 +78,7 @@ async def cmd_start(message: Message, state: FSMContext):
 async def cmd_start(message: Message, state: FSMContext):
     await state.clear()
     user_id = message.from_user.id
-    пробела]buttons = []
+    buttons = []
     buttons.append([InlineKeyboardButton(text="🌍 Все города (трансляция)", callback_data="city_all")])
     city_buttons = []
     for code, info in CITIES.items():
