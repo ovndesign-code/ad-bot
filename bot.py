@@ -70,13 +70,6 @@ class AdForm(StatesGroup):
 @dp.message(CommandStart())
 async def cmd_start(message: Message, state: FSMContext):
     await state.clear()
-    btn = InlineKeyboardButton(text="📝 Подать объявление", callback_data="start_ad")
-    kb = InlineKeyboardMarkup(inline_keyboard=[[btn]])
-    await message.answer("Привет! Нажми кнопку ниже:", reply_markup=kb)
-
-@dp.message(CommandStart())
-async def cmd_start(message: Message, state: FSMContext):
-    await state.clear()
     user_id = message.from_user.id
     buttons = []
     buttons.append([InlineKeyboardButton(text="🌍 Все города (трансляция)", callback_data="city_all")])
