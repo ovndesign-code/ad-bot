@@ -91,6 +91,27 @@ async def process_city(callback: CallbackQuery, state: FSMContext):
     else:
         city_name = CITIES[city_code]["name"]
     
+    user_id = callback.from_user.id
+    if user_id != ADMIN_ID:
+        try:
+            def check_limit():
+                cursor = get_cursor()
+                cursor.execute("SELECT last_post FROM bot_users WHERE user_id = %s", (user_id,))
+                return cursor.fetchone()
+            
+            row = await asyncio.to_thread(check_limit)
+            if row:
+                last_post = datetime.fromisoformat(row[0])
+                time_passed = datetime.now() - last_post
+                if time_passed < timedelta(hours=24):
+                    time_left = timedelta(hours=24) - time_passed
+                    hours_left = int(time_left.total_seconds() // 3600)
+                    minutes_left = int((time_left.total_seconds() % 3600) // 60)
+                    await callback.message.answer(f"⏳ Вы уже подавали объявление. Следующее можно будет отправить через {hours_left} ч. {minutes_left} мин.")
+                    return
+        except Exception as e:
+            print(f"DB Error: {e}")
+
     await state.update_data(city_code=city_code, city_name=city_name)
     await callback.message.answer(f"Вы выбрали: {city_name}.\nОтправьте текст вашего объявления одним сообщением:")
     await state.set_state(AdForm.waiting_for_text)
