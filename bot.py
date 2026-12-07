@@ -108,7 +108,7 @@ async def process_ad_text(message: Message, state: FSMContext):
         def save_to_db():
             get_cursor().execute("INSERT INTO bot_users (user_id, last_post) VALUES (%s, %s) ON CONFLICT (user_id) DO UPDATE SET last_post = EXCLUDED.last_post", (user_id, now_str))
         await asyncio.to_thread(save_to_db)
-        btn_ok = InlineKeyboardButton(text="✅ Одобрить", callback_data=f"approve_{user_id}{city_code}")
+        btn_ok = InlineKeyboardButton(text="✅ Одобрить", callback_data=f"approve_{user_id}_{city_code}")
         btn_no = InlineKeyboardButton(text="❌ Отклонить", callback_data=f"reject{user_id}")
         kb = InlineKeyboardMarkup(inline_keyboard=[[btn_ok, btn_no]])
         admin_msg = f"📍 Публикация в: {city_name}\n\nНовое объявление:\n{ad_text}"
