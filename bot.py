@@ -84,33 +84,58 @@ async def cmd_start(message: Message, state: FSMContext):
 
 @dp.message(AdForm.waiting_for_text)
 async def process_ad_text(message: Message, state: FSMContext):
-    ad_text = message.text
-    user_id = message.from_user.id
+    await message.answer("✅ Ваше объявление принято! Отправляю на модерацию...")
+    try:
+        ad_text = message.text
+        user_id = message.from_user.id
+        data = await state.get_data()
+        city_code = data.get("city_code", "msk")
+        city_name = data.get("city_name", "Москва")
+        now_str = datetime.now().isoformat()
+        def save_to_db():
+            get_cursor().execute("INSERT INTO bot_users (user_id, last_post) VALUES (%s, %s) ON CONFLICT (user_id) DO UPDATE SET last_post = EXCLUDED.last_post", (user_id, now_str))
+        await asyncio.to_thread(save_to_db)
+        btn_ok = InlineKeyboardButton(text="✅ Одобрить", callback_data=f"approve_{user_id}{city_code}")
+        btn_no = InlineKeyboardButton(text="❌ Отклонить", callback_data=f"reject{user_id}")
+        kb = InlineKeyboardMarkup(inline_keyboard=[[btn_ok, btn_no]])
+        admin_msg = f"📍 Публикация в: {city_name}\n\nНовое объявление:\n{ad_text}"
+        await bot.send_message(ADMIN_ID, admin_msg, reply_markup=kb)
+        await state.clear()
+    except Exception as e:
+        print(f"ОШИБКА: {e}")
+        await message.answer("⚠️ Произошла ошибка. Попробуйте позже.")
 
-    now_str = datetime.now().isoformat()
-    get_cursor().execute("INSERT INTO bot_users (user_id, last_post) VALUES (%s, %s) ON CONFLICT (user_id) DO UPDATE SET last_post = EXCLUDED.last_post", (user_id, now_str))
+@dp.callback_query(F.data.startswith("approve_"))
+async def process_approve(callback: CallbackQuery):
+    await callback.answer("Принято!")
+    parts = callback.data.split("_")
+    author_id = int(parts[1])
+    city_code = parts[2] if len(parts) > 2 else "msk"
 
-    await message.answer("Ваше объявление отправлено на модерацию! Ожидайте.")
-
-    btn_ok = InlineKeyboardButton(text="✅ Одобрить", callback_data=f"approve_{user_id}")
-    btn_no = InlineKeyboardButton(text="❌ Отклонить", callback_data="reject")
-    kb = InlineKeyboardMarkup(inline_keyboard=[[btn_ok, btn_no]])
-
-    await bot.send_message(ADMIN_ID, f"Новое объявление на модерацию:\n\n{ad_text}", reply_markup=kb)
-    await state.clear()
-
-@dp.callback_query(F.data.startswith("city_"))
-async def process_city(callback: CallbackQuery, state: FSMContext):
-    await callback.answer()
-    city_code = callback.data.split("_")[1]
-    if city_code == "all":
-        city_name = "Все города"
+    if "\n\nНовое объявление:\n" in callback.message.text:
+        ad_text = callback.message.text.split("\n\nНовое объявление:\n")[1]
     else:
-        city_name = CITIES[city_code]["name"]
+        ad_text = callback.message.text
     
-    await state.update_data(city_code=city_code, city_name=city_name)
-    await callback.message.answer(f"Вы выбрали: {city_name}.\nОтправьте текст вашего объявления одним сообщением:")
-    await state.set_state(AdForm.waiting_for_text)
+    try:
+        if city_code == "all":
+            for code, info in CITIES.items():
+                target_channel = int(os.environ.get(info["env"], "0"))
+                if target_channel != 0:
+                    await bot.send_message(target_channel, f"{ad_text}\n\n{info['tags']}")
+            await callback.message.edit_text(f"{callback.message.text}\n\n✅ ОДОБРЕНО (во все города)")
+            await bot.send_message(author_id, "Ваше объявление одобрено и опубликовано во ВСЕХ городах!")
+        else:
+            city_info = CITIES.get(city_code, CITIES["msk"])
+            target_channel = int(os.environ.get(city_info["env"], "0"))
+            if target_channel != 0:
+                await callback.message.edit_text(f"{callback.message.text}\n\n✅ ОДОБРЕНО (в {city_info['name']})")
+                await bot.send_message(author_id, f"Ваше объявление одобрено и опубликовано в канале ({city_info['name']})!")
+            else:
+                else:
+                    [16 пробелов]await callback.message.answer(f"⚠️ Ошибка: ID канала для {city_info['name']} не указан в Render!")
+    except Exception as e:
+        await callback.message.answer(f"⚠️ Ошибка при публикации: {e}")
 
 @dp.callback_query(F.data == "reject")
 async def process_reject(callback: CallbackQuery):
@@ -139,4 +164,5 @@ async def health():
     return {"status": "ok"}
 
 if __name__ == "__main__":
-    uvicorn.run(app, host="0.0.0.0", port=int(os.environ.get("PORT", 8080)))
+    uvicorn.run(app, host="0.0.0.0", port=int(os.environ.get("PORT", 8080)))await callback.message.edit_text(f"{callback.message.text}\n\n✅ ОДОБРЕНО (во все города)")
+    await bot.send_message(author_id, "Ваше объявление одобрено и опубликовано во ВСЕХ городах!")
