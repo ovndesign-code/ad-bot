@@ -133,7 +133,6 @@ async def process_approve(callback: CallbackQuery):
     parts = callback.data.split("_")
     author_id = int(parts[1])
     city_code = parts[2] if len(parts) > 2 else "msk"
-    [ПУСТАЯ СТРОКА]
 
     ad_text = callback.message.text
     if "\n\nНовое объявление:\n" in ad_text:
