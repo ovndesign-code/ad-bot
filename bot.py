@@ -82,39 +82,51 @@ async def cmd_start(message: Message, state: FSMContext):
     kb = InlineKeyboardMarkup(inline_keyboard=buttons)
     await message.answer("Привет! Выберите город, в котором хотите подать объявление (или отправьте сразу во все):", reply_markup=kb)
 
-@dp.callback_query(F.data.startswith("city_"))
-async def process_city(callback: CallbackQuery, state: FSMContext):
-    await callback.answer()
-    city_code = callback.data.split("_")[1]
-    if city_code == "all":
-        city_name = "Все города"
-    else:
-        city_name = CITIES[city_code]["name"]
+@dp.callback_query(F.data.startswith("approve_"))
+async def process_approve(callback: CallbackQuery):
+    try:
+        await callback.answer()
+    except Exception:
+        pass
     
-    user_id = callback.from_user.id
-    if user_id != ADMIN_ID:
-        try:
-            def check_limit():
-                cursor = get_cursor()
-                cursor.execute("SELECT last_post FROM bot_users WHERE user_id = %s", (user_id,))
-                return cursor.fetchone()
-            
-            row = await asyncio.to_thread(check_limit)
-            if row:
-                last_post = datetime.fromisoformat(row[0])
-                time_passed = datetime.now() - last_post
-                if time_passed < timedelta(hours=24):
-                    time_left = timedelta(hours=24) - time_passed
-                    hours_left = int(time_left.total_seconds() // 3600)
-                    minutes_left = int((time_left.total_seconds() % 3600) // 60)
-                    await callback.message.answer(f"⏳ Вы уже подавали объявление. Следующее можно будет отправить через {hours_left} ч. {minutes_left} мин.")
-                    return
-        except Exception as e:
-            print(f"DB Error: {e}")
+    parts = callback.data.split("_")
+    author_id = int(parts[1])
+    city_code = parts[2] if len(parts) > 2 else "msk"
 
-    await state.update_data(city_code=city_code, city_name=city_name)
-    await callback.message.answer(f"Вы выбрали: {city_name}.\nОтправьте текст вашего объявления одним сообщением:")
-    await state.set_state(AdForm.waiting_for_text)
+    ad_text = callback.message.text
+    if "\n\nНовое объявление:\n" in ad_text:
+        ad_text = ad_text.split("\n\nНовое объявление:\n")[1]
+    
+    try:
+        if city_code == "all":
+            sent_cities = []
+            for code, info in CITIES.items():
+                target = int(os.environ.get(info["env"], "0"))
+                if target != 0:
+                    try:
+                        await bot.send_message(target, f"{ad_text}\n\n{info['tags']}")
+                        sent_cities.append(info['name'])
+                    except Exception:
+                        pass
+            await callback.message.edit_text(f"{callback.message.text}\n\n✅ ОДОБРЕНО (отправлено в: {', '.join(sent_cities)})")
+            await bot.send_message(author_id, f"Ваше объявление опубликовано в городах: {', '.join(sent_cities)}")
+        else:
+            info = CITIES.get(city_code, CITIES["msk"])
+            target = int(os.environ.get(info["env"], "0"))
+            if target == 0:
+                await callback.message.answer(f"⚠️ ОШИБКА: В настройках Render отсутствует переменная {info['env']} для города {info['name']}.")
+                return
+            
+            try:
+                await bot.send_message(target, f"{ad_text}\n\n{info['tags']}")
+            except Exception as e:
+                await callback.message.answer(f"⚠️ Ошибка при публикации: {e}")
+                return
+            
+            await callback.message.edit_text(f"{callback.message.text}\n\n✅ ОДОБРЕНО (в {info['name']})")
+            await bot.send_message(author_id, f"Ваше объявление опубликовано в канале ({info['name']})!")
+    except Exception as e:
+        await callback.message.answer(f"⚠️ КРИТИЧЕСКАЯ ОШИБКА: {e}")
 
 @dp.message(AdForm.waiting_for_text)
 async def process_ad_text(message: Message, state: FSMContext):
