@@ -126,7 +126,19 @@ async def process_approve(callback: CallbackQuery):
             await callback.message.edit_text(f"{callback.message.text}\n\n✅ ОДОБРЕНО (в {info['name']})")
             await bot.send_message(author_id, f"Ваше объявление опубликовано в канале ({info['name']})!")
     except Exception as e:
-        await callback.message.answer(f"⚠️ КРИТИЧЕСКАЯ ОШИБКА: {e}")
+        await callback.message.answer(f"⚠️ КРИТИЧЕСКАЯ ОШИБКА: {e}")(process_city)
+
+@dp.callback_query(F.data.startswith("city_"))
+async def process_city(callback: CallbackQuery, state: FSMContext):
+    await callback.answer("Город выбран!")
+    city_code = callback.data.split("_")[1]
+    if city_code == "all":
+        city_name = "Все города"
+    else:
+        city_name = CITIES[city_code]["name"]
+    await state.update_data(city_code=city_code, city_name=city_name)
+    await callback.message.answer(f"Вы выбрали: {city_name}.\nОтправьте текст вашего объявления:")
+    await state.set_state(AdForm.waiting_for_text)
 
 @dp.message(AdForm.waiting_for_text)
 async def process_ad_text(message: Message, state: FSMContext):
@@ -153,55 +165,33 @@ async def process_ad_text(message: Message, state: FSMContext):
 
 @dp.callback_query(F.data.startswith("approve_"))
 async def process_approve(callback: CallbackQuery):
-    try:
-        await callback.answer()
-    except Exception:
-        pass
-    
-    try:
-        await callback.message.answer("⏳ Начинаю публикацию...")
-    except Exception:
-        pass
-    
-    try:
-        parts = callback.data.split("_")
-        if len(parts) < 2:
-            await callback.message.answer("⚠️ Ошибка: неверный формат кнопки (нет ID автора).")
-            return
-        author_id = int(parts[1])
-        city_code = parts[2] if len(parts) > 2 else "msk"
+    await callback.answer("Принято!")
+    parts = callback.data.split("_")
+    author_id = int(parts[1])
+    city_code = parts[2] if len(parts) > 2 else "msk"
 
-        ad_text = callback.message.text
-        if "\n\nНовое объявление:\n" in ad_text:
-            ad_text = ad_text.split("\n\nНовое объявление:\n")[1]
-        
+    ad_text = callback.message.text
+    if "\n\nНовое объявление:\n" in ad_text:
+        ad_text = ad_text.split("\n\nНовое объявление:\n")[1]
+    
+    if city_code == "all":
+        for code, info in CITIES.items():
+            target = int(os.environ.get(info["env"], "0"))
+            if target != 0:
+                try:
+                    await bot.send_message(target, f"{ad_text}\n\n{info['tags']}")
+                except Exception:
+                    pass
+        await callback.message.edit_text(f"{callback.message.text}\n\n✅ ОДОБРЕНО (во все города)")
+    else:
         info = CITIES.get(city_code, CITIES["msk"])
-        env_var_name = info["env"]
-
-        env_value = os.environ.get(env_var_name)
-        if not env_value:
-            await callback.message.answer(f"⚠️ ОШИБКА: В настройках Render отсутствует переменная {env_var_name} для города {info['name']}.")
-            return
-        
-        try:
-            target = int(env_value)
-        except ValueError:
-            await callback.message.answer(f"⚠️ ОШИБКА: Переменная {env_var_name} в Render имеет неверный формат (должно быть число, начинающееся с минуса).")
-            return
-        try:
-            await bot.send_message(target, f"{ad_text}\n\n{info['tags']}")
-        except Exception as e:
-            await callback.message.answer(f"⚠️ ОШИБКА ОТПРАВКИ В КАНАЛ {info['name']}:\n{str(e)}")
-            return
-        
-        await callback.message.edit_text(f"{callback.message.text}\n\n✅ ОДОБРЕНО (в {info['name']})")
-        await bot.send_message(author_id, f"Ваше объявление опубликовано в канале ({info['name']})!")
-    
-    except Exception as e:
-        try:
-            await callback.message.answer(f"⚠️ НЕИЗВЕСТНАЯ ОШИБКА: {str(e)}")
-        except Exception:
-            print(f"Критическая ошибка: {e}")
+        target = int(os.environ.get(info["env"], "0"))
+        if target != 0:
+            try:
+                await bot.send_message(target, f"{ad_text}\n\n{info['tags']}")
+            except Exception as e:
+                await callback.message.answer(f"⚠️ Ошибка: {e}")
+        await callback.message.edit_text(f"{callback.message.text}\n\n✅ ОДОБРЕНО")
 
 @dp.callback_query(F.data == "reject")
 async def process_reject(callback: CallbackQuery):
