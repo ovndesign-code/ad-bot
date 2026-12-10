@@ -66,6 +66,8 @@ async def on_user_join(event: ChatMemberUpdated):
 
 class AdForm(StatesGroup):
     waiting_for_text = State()
+    waiting_for_reject_reason = State()
+    waiting_for_broadcast = State()
 
 @dp.message(CommandStart())
 async def cmd_start(message: Message, state: FSMContext):
