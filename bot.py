@@ -161,10 +161,10 @@ async def process_reject_reason(message: Message, state: FSMContext):
         await bot.send_message(author_id, f"❌ Ваше объявление отклонено.\nПричина: {reason}")
         await message.answer("Причина отправлена автору. Объявление отклонено.")
         await bot.edit_message_text(chat_id=ADMIN_ID, message_id=data.get("admin_msg_id"), text="❌ Объявление отклонено (причина отправлена автору)")
-        except Exception as e:
-            await message.answer(f"Ошибка при отправке причины: {e}")
-        
-        await state.clear()
+    except Exception as e:
+        await message.answer(f"Ошибка при отправке причины: {e}")
+    
+    await state.clear()
 
 @dp.message(AdForm.waiting_for_text)
 async def process_ad_text(message: Message, state: FSMContext):
