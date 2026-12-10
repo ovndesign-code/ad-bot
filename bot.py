@@ -140,6 +140,32 @@ async def process_city(callback: CallbackQuery, state: FSMContext):
     await callback.message.answer(f"Вы выбрали: {city_name}.\nОтправьте текст вашего объявления:")
     await state.set_state(AdForm.waiting_for_text)
 
+@dp.callback_query(F.data.startswith("reject_"))
+async def process_reject_start(callback: CallbackQuery, state: FSMContext):
+    try:
+        await callback.answer("Принято!")
+    except Exception:
+        pass
+    
+    author_id = callback.data.split("_")[1]
+    await state.update_data(author_id=author_id, admin_msg_id=callback.message.message_id)
+    await state.set_state(AdForm.waiting_for_reject_reason)
+    await callback.message.answer("Напишите причину отказа (этот текст увидит автор):")
+
+@dp.message(AdForm.waiting_for_reject_reason)
+async def process_reject_reason(message: Message, state: FSMContext):
+    data = await state.get_data()
+    author_id = int(data.get("author_id"))
+    reason = message.text
+    try:
+        await bot.send_message(author_id, f"❌ Ваше объявление отклонено.\nПричина: {reason}")
+        await message.answer("Причина отправлена автору. Объявление отклонено.")
+        await bot.edit_message_text(chat_id=ADMIN_ID, message_id=data.get("admin_msg_id"), text="❌ Объявление отклонено (причина отправлена автору)")
+        except Exception as e:
+            await message.answer(f"Ошибка при отправке причины: {e}")
+        
+        await state.clear()
+
 @dp.message(AdForm.waiting_for_text)
 async def process_ad_text(message: Message, state: FSMContext):
     await message.answer("✅ Ваше объявление принято! Отправляю на модерацию...")
